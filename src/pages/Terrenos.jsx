@@ -11,7 +11,6 @@ const ENDPOINT = "http://localhost:8080/api/terrenos";
 export default function Terrenos() {
 
     const [apelido, setApelido] = useState('');
-    const [tamTerreno, setTamTerreno] = useState('');
     const [regCart, setRegCart] = useState('');
     const [certNegat, setCertNegat] = useState('');
     const [car, setCar] = useState('');
@@ -47,9 +46,8 @@ export default function Terrenos() {
         setSalvando(true);
         try {
             const body = {
-                usuario: { id: 1 },
+                usuario: { id: 4 },
                 apelido: apelido,
-                areaHectares: Number(tamTerreno),
                 registroCartorio: regCart,
                 certidaoNegativa: certNegat,
                 car: car,
@@ -90,21 +88,14 @@ export default function Terrenos() {
     }
 
     const ValidarDados = () => {
-        if (hasValue(apelido) && hasValue(tamTerreno) && hasValue(latitude) && hasValue(longitude)) {
+        if (hasValue(apelido)  && hasValue(latitude) && hasValue(longitude)) {
             SalvarTerreno();
         } else {
             setOpenAlert(true);
         }
     };
 
-    const handleChange = (event) => {
-        let value = event.target.value;
-        value = value.replace(",", ".");
-        if (/^\d*\.?\d*$/.test(value)) {
-            setTamTerreno(value);
-        }
-    };
-
+    
     const handleKeyDown = (event) => {
         if (["e", "E", "+", "-"].includes(event.key)) {
             event.preventDefault();
@@ -113,7 +104,6 @@ export default function Terrenos() {
 
     const cleanChange = () => {
         setApelido("");
-        setTamTerreno("");
         setRegCart("");
         setCertNegat("");
         setCar("");
@@ -123,7 +113,6 @@ export default function Terrenos() {
     };
 
     const columns = [
-        { field: "areaHectares", headerName: "Área (ha)" },
         { field: "registroCartorio", headerName: "Registro Cartório" },
         { field: "certidaoNegativa", headerName: "Certidão Negativa" },
         { field: "latitude", headerName: "Latitude" },
@@ -131,7 +120,6 @@ export default function Terrenos() {
     ];
 
     const terrenoFields = [
-        { field: "areaHectares", label: "Área Total (ha)", type: "text" },
         { field: "registroCartorio", label: "Registro de Cartório", type: "text" },
         { field: "certidaoNegativa", label: "Certidão Negativa", type: "text" },
         { field: "latitude", label: "Latitude", type: "text" },
@@ -195,21 +183,6 @@ export default function Terrenos() {
                                 size="small"
                                 value={apelido}
                                 onChange={(e) => setApelido(e.target.value)}
-                            />
-                        </Grid>
-
-                        <Grid width="49%">
-                            <Typography>Área Total em Hectares</Typography>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                value={tamTerreno}
-                                onChange={handleChange}
-                                onKeyDown={handleKeyDown}
-                                inputProps={{
-                                    inputMode: "decimal",
-                                    pattern: "[0-9]*",
-                                }}
                             />
                         </Grid>
 

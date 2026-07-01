@@ -1,10 +1,10 @@
 # 🌱 NeoAgro Front-end
 
-Integrantes
-    Kaike Mioranza
-    Ricardo Benjamin
-    João Pedro Wilges
-    Jackson Lopes
+**Integrantes**
+    - Kaike Mioranza,
+    - Ricardo Benjamin,
+    - João Pedro Wilges,
+    - Jackson Lopes
 
 
 Front-end do projeto **NeoAgro**, desenvolvido em **React**.

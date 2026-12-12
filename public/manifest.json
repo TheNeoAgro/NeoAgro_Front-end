@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "NeoAgro — Gestão agrícola",
+  "short_name": "NeoAgro",
+  "description": "Acompanhe seus terrenos, cultivos e colheitas.",
+  "lang": "pt-BR",
+  "start_url": "/home/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#05853c",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

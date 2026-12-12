@@ -1,19 +1,5 @@
-import { Box, Button, Typography } from "@mui/material";
-
-
-
-
-
-
+import CadastroPage from "../components/CadastroPage";
+import { agrotoxicos } from "./cadastros";
 export default function Agrotoxicos() {
-    return(
-        <Box>
-            <Typography>
-                EM DESENVOLVIMENTO
-            </Typography>
-            <Button variant="contained" color="success" href="/home/dashboard">
-                Voltar para pagina principal
-            </Button>
-        </Box>
-    )
+  return <CadastroPage config={agrotoxicos} />;
 }

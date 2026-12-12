@@ -1,161 +1,163 @@
-
-import React, { useState } from "react";
+import { useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Checkbox,
   FormControlLabel,
-  Grid,
-  IconButton,
-  InputAdornment,
-  InputLabel,
   Link,
-  Paper,
+  Stack,
   TextField,
   Typography,
-  FilledInput,
-  FormControl
+  IconButton,
+  InputAdornment,
 } from "@mui/material";
-import { Visibility, VisibilityOff } from "@mui/icons-material";
-import AccountCircle from "@mui/icons-material/AccountCircle";
-import LockIcon from "@mui/icons-material/Lock";
-import Logo from "../pages/Logo.png";
-
-export default function AppNeoAgro() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const handleClickShowPassword = () => setShowPassword((show) => !show);
-  const handleMouseDownPassword = (event) => { event.preventDefault(); };
-
-
-
-  async function cadTerreno(req,res) {
-      const response = await fetch()
+import {
+  Visibility,
+  VisibilityOff,
+  AccountCircle,
+  Lock,
+} from "@mui/icons-material";
+import { Link as RouterLink, Navigate, useNavigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
+import { useAuth } from "../hooks/useAuth";
+export default function Login() {
+  const { user, login } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState(
+    () => localStorage.getItem("neoagro-email") || "",
+  );
+  const [lembrar, setLembrar] = useState(
+    () => !!localStorage.getItem("neoagro-email"),
+  );
+  const [senha, setSenha] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  if (user) return <Navigate to="/home/dashboard" replace />;
+  async function entrar(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await login(email, senha);
+      if (lembrar) localStorage.setItem("neoagro-email", email);
+      else localStorage.removeItem("neoagro-email");
+      navigate("/home/dashboard", { replace: true });
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSaving(false);
+    }
   }
-  // Definindo as cores usadas
-  const backgroundColor = "#FFFFFF"; // fundo principal
-  const colorButton = "#59B528"; // verde CTA
-  const colorLink = "#005EB8"; // azul confiável
-
   return (
-    <Box
-      sx={{
-        width: "100vw",
-        height: "100vh",
-        backgroundColor: backgroundColor, // aqui usa a variável certa
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Paper
-        sx={{
-          width: 400,
-          p: 4,
-          borderRadius: 3,
-          textAlign: "center",
-        }}
-      >
-        {/* Logo */}
-        <Box mb={2}>
-          <img src={Logo} alt="Logo" width={100} />
-          <Typography variant="h4" color="#05853c">
-            NeoAgro
-          </Typography>
-          <Typography variant="subtitle1" color="#838181">
-            Sistema de Gestão Agrícola
-          </Typography>
-        </Box>
-
-        {/* Campo Email */}
+    <AuthLayout>
+      <Stack component="form" onSubmit={entrar} spacing={2}>
+        {error && <Alert severity="error">{error}</Alert>}
         <TextField
-          fullWidth
-          margin="normal"
           label="E-mail"
-          variant="outlined"
+          type="email"
+          required
+          autoComplete="username"
+          size="medium"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <AccountCircle />
-              </InputAdornment>
-            ),
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <AccountCircle />
+                </InputAdornment>
+              ),
+            },
           }}
         />
-        
-
-        {/* Campo Senha */}
-        <FormControl fullWidth variant="filled" margin="normal">
-          <InputLabel htmlFor="password">Senha</InputLabel>
-          <FilledInput
-            id="password"
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            startAdornment={
-              <InputAdornment position="start">
-                <LockIcon />
-              </InputAdornment>
-            }
-            endAdornment={
-              <InputAdornment position="end">
-                <IconButton
-                  onClick={handleClickShowPassword}
-                  onMouseDown={handleMouseDownPassword}
-                  edge="end"
-                >
-                  {showPassword ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
-              </InputAdornment>
-            }
-          />
-        </FormControl>
-
-        {/* Lembrar-me e Esqueceu senha */}
-        <Grid
-          container
-          justifyContent="space-between"
-          alignItems="center"
-          sx={{ mt: 1, mb: 2 }}
+        <TextField
+          label="Senha"
+          variant="filled"
+          size="medium"
+          type={visible ? "text" : "password"}
+          required
+          autoComplete="current-password"
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Lock />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
+                    onClick={() => setVisible(!visible)}
+                  >
+                    {visible ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 1,
+          }}
         >
           <FormControlLabel
-            control={<Checkbox color="primary" />}
-            label="Lembrar-me"
+            control={
+              <Checkbox
+                checked={lembrar}
+                onChange={(e) => setLembrar(e.target.checked)}
+              />
+            }
+            label={<Typography variant="body2">Lembrar e-mail</Typography>}
           />
-          <Link href="/recsenha" underline="hover" sx={{ color: colorLink }}>
+          <Link
+            component={RouterLink}
+            to="/recsenha"
+            underline="hover"
+            sx={{ color: "#005EB8", fontSize: 14 }}
+          >
             Esqueceu a senha?
           </Link>
-        </Grid>
-
-        {/* Botão Entrar */}
+        </Box>
         <Button
           variant="contained"
+          type="submit"
           fullWidth
           size="large"
+          disabled={saving}
           sx={{
             borderRadius: 2,
             py: 1,
             fontWeight: "bold",
-            backgroundColor: colorButton, // corrigido
-            "&:hover": { backgroundColor: "#4fa322" },
+            bgcolor: "#238442",
+            "&:hover": { bgcolor: "#1b6d35" },
           }}
-          href="/home"
         >
-          Entrar
+          {saving ? "Entrando…" : "Entrar"}
         </Button>
-
-        {/* Rodapé */}
-        <Typography variant="body2" sx={{ mt: 3 }}>
-          Não tem uma conta?
-        </Typography>
-        <nav>
-          <Link href="/register" underline="hover" sx={{ color: colorLink }}>
-            <Typography fontWeight="bold">Cadastre-se</Typography>
-          </Link>
-        </nav>
-      </Paper>
-    </Box>
+      </Stack>
+      <Typography variant="body2" sx={{ mt: 3, textAlign: "center" }}>
+        Recebeu um código de acesso?
+      </Typography>
+      <Box sx={{ textAlign: "center" }}>
+        <Link
+          component={RouterLink}
+          to="/register"
+          underline="hover"
+          sx={{ color: "#005EB8", fontWeight: "bold" }}
+        >
+          Ativar minha conta
+        </Link>
+      </Box>
+    </AuthLayout>
   );
 }

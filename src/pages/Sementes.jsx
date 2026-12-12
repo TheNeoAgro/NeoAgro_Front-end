@@ -1,19 +1,5 @@
-import { Box, Button, Typography } from "@mui/material";
-
-
-
-
-
-
+import CadastroPage from "../components/CadastroPage";
+import { sementes } from "./cadastros";
 export default function Sementes() {
-    return(
-        <Box>
-            <Typography>
-                EM DESENVOLVIMENTO
-            </Typography>
-             <Button variant="contained" color="success" href="/home/dashboard">
-                Voltar para pagina principal
-            </Button>
-        </Box>
-    )
+  return <CadastroPage config={sementes} />;
 }

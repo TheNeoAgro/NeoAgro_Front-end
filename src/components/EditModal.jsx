@@ -1,212 +1,373 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Grid,
-  TextField,
-  Select,
-  MenuItem,
-  FormControl,
-  Typography,
+  Alert,
+  Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { DemoContainer } from "@mui/x-date-pickers/internals/demo";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import dayjs from "dayjs";
-import "dayjs/locale/pt-br";
-
-/**
- * Modal de edição genérico e reutilizável para QUALQUER entidade
- * (usuário, terreno, produto, etc.) — não conhece nada de domínio.
- *
- * Quem define os campos é quem usa o modal, passando `fields`.
- * O modal monta o form, faz PUT em `${url}/${item.id}` e devolve
- * o objeto salvo via `onSaved`.
- *
- * Tipos de campo suportados (field.type):
- *   "text"     -> TextField comum
- *   "password" -> TextField type=password, opcional (só envia se preenchido)
- *   "date"     -> DatePicker (valor salvo como YYYY-MM-DD)
- *   "select"   -> Select, precisa de field.options: [{ value, label }]
- *
- * Exemplo de uso (usuários):
- *
- * const usuarioFields = [
- *   { field: "nome", label: "Nome Completo", type: "text" },
- *   { field: "email", label: "E-mail", type: "text" },
- *   { field: "senha", label: "Nova Senha (opcional)", type: "password" },
- *   { field: "cpf", label: "CPF", type: "text" },
- *   { field: "telefone", label: "Telefone", type: "text" },
- *   { field: "dataNascimento", label: "Data de Nascimento", type: "date" },
- *   { field: "sexo", label: "Sexo", type: "select", options: [
- *       { value: "M", label: "Masculino" },
- *       { value: "F", label: "Feminino" },
- *   ]},
- * ];
- *
- * <EditModal
- *   open={!!itemEditando}
- *   item={itemEditando}
- *   url="http://localhost:8080/api/usuarios"
- *   fields={usuarioFields}
- *   title="Editar Usuário"
- *   onClose={() => setItemEditando(null)}
- *   onSaved={() => setRefreshKey(k => k + 1)}
- * />
- *
- * Para reutilizar em outra tabela (ex: terrenos), basta trocar
- * `url`, `fields` e `title` — nenhuma lógica nova é necessária.
- */
-export default function EditModal({ open, item, url, fields = [], title = "Editar Registro", onClose, onSaved }) {
+import {
+  MyLocationOutlined,
+  CleaningServices,
+  Terrain,
+  Agriculture,
+  CloseOutlined,
+} from "@mui/icons-material";
+import { apiFetch } from "../services/api";
+export default function EditModal({
+  open,
+  item,
+  url,
+  fields = [],
+  title = "Editar registro",
+  onClose,
+  onSaved,
+  geolocation = false,
+  inline = false,
+  description,
+  submitLabel = "Salvar registro",
+  disabled = false,
+  icon: FormIcon,
+}) {
+  const formId = useId();
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  // sempre que um novo item for passado, repopula o form a partir dos fields configurados
-  useEffect(() => {
-    if (item) {
-      const initial = {};
-      fields.forEach(({ field, type }) => {
-        if (type === "password") {
-          initial[field] = ""; // senha nunca vem preenchida, só se o usuário digitar uma nova
-        } else if (type === "date") {
-          initial[field] = item[field] ? dayjs(item[field]) : null;
-        } else {
-          initial[field] = item[field] ?? "";
-        }
-      });
-      setForm(initial);
-      setError(null);
-    }
+  const [locating, setLocating] = useState(false);
+  const [error, setError] = useState("");
+  const initialValues = useMemo(() => {
+    const values = {};
+    fields.forEach((field) => {
+      values[field.field] =
+        field.type === "relation"
+          ? (item?.[field.field]?.id ?? "")
+          : (item?.[field.field] ?? field.defaultValue ?? "");
+    });
+    return values;
   }, [item, fields]);
-
-  function handleChange(field, value) {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  }
-
-  async function handleSalvar() {
+  useEffect(() => {
+    if (!open) return;
+    setForm(initialValues);
+    setError("");
+  }, [open, initialValues]);
+  async function salvar(event) {
+    event.preventDefault();
     setSaving(true);
-    setError(null);
-
+    setError("");
     try {
-      const body = { ...item }; // preserva campos não editáveis (id, criadoEm, roles, etc.)
-
-      fields.forEach(({ field, type }) => {
-        if (type === "password") {
-          if (form[field]) {
-            body[field] = form[field];
-          }
-          // se não digitou senha nova, não sobrescreve (não inclui no body)
-        } else if (type === "date") {
-          body[field] = form[field] ? dayjs(form[field]).format("YYYY-MM-DD") : null;
-        } else {
-          body[field] = form[field];
-        }
+      const body = {};
+      fields.forEach((field) => {
+        const value = form[field.field];
+        body[field.field] =
+          value === "" || value === undefined
+            ? null
+            : field.type === "relation"
+              ? { id: Number(value) }
+              : field.type === "number"
+                ? Number(value)
+                : value;
       });
-
-      const response = await fetch(`${url}/${item.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
+      const saved = await apiFetch(item?.id ? `${url}/${item.id}` : url, {
+        method: item?.id ? "PUT" : "POST",
         body: JSON.stringify(body),
       });
-
-      if (!response.ok) {
-        throw new Error(`Erro ao salvar: ${response.status}`);
-      }
-
-      const saved = await response.json().catch(() => body);
       onSaved?.(saved);
-      onClose?.();
-    } catch (err) {
-      console.error("Erro ao salvar:", err);
-      setError("Não foi possível salvar as alterações.");
+      if (inline) setForm(initialValues);
+      else onClose?.();
+    } catch (error) {
+      setError(error.message);
     } finally {
       setSaving(false);
     }
   }
-
-  if (!item) return null;
-
-  function renderField({ field, label, type, options }) {
-    if (type === "select") {
-      return (
-        <FormControl fullWidth size="small">
-          <Select value={form[field] ?? ""} onChange={(e) => handleChange(field, e.target.value)}>
-            {options?.map((opt) => (
-              <MenuItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+  function localizar() {
+    if (!navigator.geolocation) {
+      setError(
+        "Seu navegador não oferece geolocalização. Informe as coordenadas manualmente.",
       );
+      return;
     }
-
-    if (type === "date") {
-      return (
-        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="pt-br">
-          <DemoContainer components={["DatePicker"]}>
-            <DatePicker
-              format="DD/MM/YYYY"
-              value={form[field] ?? null}
-              onChange={(value) => handleChange(field, value)}
-              slotProps={{ textField: { size: "small", fullWidth: true } }}
-            />
-          </DemoContainer>
-        </LocalizationProvider>
-      );
-    }
-
-    return (
-      <TextField
-        fullWidth
-        size="small"
-        type={type === "password" ? "password" : "text"}
-        placeholder={type === "password" ? "Deixe em branco para manter a atual" : undefined}
-        value={form[field] ?? ""}
-        onChange={(e) => handleChange(field, e.target.value)}
-      />
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setForm((previous) => ({
+          ...previous,
+          latitude: position.coords.latitude.toFixed(6),
+          longitude: position.coords.longitude.toFixed(6),
+        }));
+        setLocating(false);
+      },
+      () => {
+        setError(
+          "Não foi possível obter a localização. Autorize o acesso ou informe as coordenadas.",
+        );
+        setLocating(false);
+      },
+      { timeout: 15000 },
     );
   }
-
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent dividers>
-        <Grid container spacing={2} sx={{ mt: 0.5 }}>
-          {fields.map((f) => (
-            <Grid item xs={12} sm={f.fullWidth ? 12 : 6} key={f.field}>
-              <Typography variant="body2">{f.label}</Typography>
-              {renderField(f)}
-            </Grid>
-          ))}
-
-          {error && (
-            <Grid item xs={12}>
-              <Typography color="error" variant="body2">
-                {error}
-              </Typography>
-            </Grid>
+  const content = (
+    <>
+      {inline ? (
+        <Box
+          sx={{
+            bgcolor: "#238442",
+            color: "#fff",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 2,
+            px: 3,
+            py: 2,
+          }}
+        >
+          <Box>
+            <Typography variant="h6" fontWeight={600}>
+              {title}
+            </Typography>
+            <Typography variant="body2">{description}</Typography>
+          </Box>
+          {FormIcon ? (
+            <FormIcon sx={{ fontSize: 28 }} />
+          ) : geolocation ? (
+            <Terrain sx={{ fontSize: 32 }} />
+          ) : (
+            <Agriculture sx={{ fontSize: 32 }} />
           )}
-        </Grid>
+        </Box>
+      ) : (
+        <DialogTitle
+          id={formId + "-title"}
+          sx={{
+            px: { xs: 2, sm: 3 },
+            py: 2,
+            bgcolor: "#238442",
+            color: "#fff",
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+          }}
+        >
+          {FormIcon && <FormIcon />}
+          <Box component="span" sx={{ flex: 1 }}>
+            {title}
+          </Box>
+          <IconButton
+            aria-label="Fechar formulário"
+            onClick={onClose}
+            disabled={saving || locating}
+            sx={{ color: "inherit" }}
+          >
+            <CloseOutlined />
+          </IconButton>
+        </DialogTitle>
+      )}
+      <DialogContent sx={{ px: { xs: 2, sm: 3 }, py: 3, "&&": { pt: 3 } }}>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+              gap: 2.5,
+            }}
+          >
+            {fields
+              .filter((field) => !field.visible || field.visible(form))
+              .map((field) => {
+                const select =
+                  field.type === "select" || field.type === "relation";
+                return (
+                  <Box
+                    key={field.field}
+                    sx={{
+                      gridColumn: field.fullWidth ? "1 / -1" : undefined,
+                      minWidth: 0,
+                    }}
+                  >
+                    {inline && (
+                      <Typography
+                        component="label"
+                        htmlFor={formId + field.field}
+                        sx={{ display: "block", mb: 0.5 }}
+                      >
+                        {field.label}
+                        {field.required ? " *" : ""}
+                      </Typography>
+                    )}
+                    <TextField
+                      id={formId + field.field}
+                      label={inline ? undefined : field.label}
+                      disabled={disabled || saving}
+                      required={field.required}
+                      select={select}
+                      type={
+                        select
+                          ? "text"
+                          : field.type === "number"
+                            ? "number"
+                            : field.type === "date"
+                              ? "date"
+                              : field.type === "datetime"
+                                ? "datetime-local"
+                                : "text"
+                      }
+                      value={form[field.field] ?? ""}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setForm((previous) => {
+                          const next = { ...previous, [field.field]: value };
+                          fields
+                            .filter((child) => child.dependsOn === field.field)
+                            .forEach((child) => {
+                              next[child.field] = "";
+                            });
+                          return next;
+                        });
+                      }}
+                      multiline={field.type === "textarea"}
+                      minRows={field.type === "textarea" ? 3 : undefined}
+                      helperText={field.helperText}
+                      slotProps={{
+                        inputLabel: ["date", "datetime"].includes(field.type)
+                          ? { shrink: true }
+                          : undefined,
+                        htmlInput: {
+                          min: field.min,
+                          max: field.max,
+                          step:
+                            field.step ||
+                            (field.type === "number" ? "any" : undefined),
+                          maxLength: field.maxLength || 255,
+                        },
+                      }}
+                    >
+                      {select
+                        ? [
+                            <MenuItem key="blank" value="">
+                              <em>Selecione</em>
+                            </MenuItem>,
+                            ...(field.options || [])
+                              .filter(
+                                (option) =>
+                                  !field.dependsOn ||
+                                  String(option.group) ===
+                                    String(form[field.dependsOn]),
+                              )
+                              .map((option) => (
+                                <MenuItem
+                                  key={option.value}
+                                  value={option.value}
+                                >
+                                  {option.label}
+                                </MenuItem>
+                              )),
+                          ]
+                        : undefined}
+                    </TextField>
+                  </Box>
+                );
+              })}
+          </Box>
+          {geolocation && (
+            <Button
+              onClick={localizar}
+              disabled={locating || disabled || saving}
+              startIcon={<MyLocationOutlined />}
+              sx={{
+                alignSelf: "center",
+                color: "primary.main",
+                textTransform: "none",
+              }}
+            >
+              {locating
+                ? "Obtendo localização…"
+                : "Usar minha localização atual"}
+            </Button>
+          )}
+        </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={saving}>
-          Cancelar
+      <DialogActions
+        sx={{
+          px: { xs: 2, sm: 3 },
+          py: 2,
+          pb: "max(16px, env(safe-area-inset-bottom))",
+          gap: 1,
+          flexWrap: "wrap",
+          borderTop: inline ? 0 : "1px solid",
+          borderColor: "divider",
+        }}
+      >
+        <Button
+          variant={inline ? "outlined" : "text"}
+          color={inline ? "warning" : "primary"}
+          startIcon={inline ? <CleaningServices /> : undefined}
+          onClick={
+            inline
+              ? () => {
+                  setForm(initialValues);
+                  setError("");
+                }
+              : onClose
+          }
+          disabled={saving || locating}
+        >
+          {inline ? "Limpar informações" : "Cancelar"}
         </Button>
         <Button
           variant="contained"
-          sx={{ backgroundColor: "#2ba23f", "&:hover": { backgroundColor: "#248a35" } }}
-          onClick={handleSalvar}
-          disabled={saving}
+          type="submit"
+          disabled={saving || locating || disabled}
+          sx={{
+            bgcolor: "#238442",
+            color: "#fff",
+            "&:hover": { bgcolor: "#1b6d35" },
+          }}
         >
-          {saving ? "Salvando..." : "Salvar Alterações"}
+          {saving ? "Salvando…" : item?.id ? "Salvar alterações" : submitLabel}
         </Button>
       </DialogActions>
+    </>
+  );
+  return inline ? (
+    <Paper
+      component="form"
+      onSubmit={salvar}
+      elevation={3}
+      sx={{ width: "100%", borderRadius: 2, overflow: "hidden" }}
+    >
+      {content}
+    </Paper>
+  ) : (
+    <Dialog
+      open={open}
+      onClose={(_, reason) => {
+        if (!saving && !locating && reason !== "backdropClick") onClose?.();
+      }}
+      aria-labelledby={formId + "-title"}
+      maxWidth="md"
+      fullWidth
+      fullScreen={fullScreen}
+      slotProps={{
+        paper: {
+          component: "form",
+          onSubmit: salvar,
+          sx: { borderRadius: fullScreen ? 0 : 2 },
+        },
+      }}
+    >
+      {content}
     </Dialog>
   );
 }

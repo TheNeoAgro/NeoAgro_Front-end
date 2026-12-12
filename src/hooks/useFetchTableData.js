@@ -1,76 +1,47 @@
 import { useState, useEffect, useCallback } from "react";
-
-/**
- * Hook genérico para buscar dados de um endpoint REST.
- *
- * @param {string} url - endpoint a ser consultado (GET)
- * @param {Object} options - opções extras de fetch (headers, etc)
- * @param {boolean} autoFetch - se true, busca automaticamente ao montar
- *
- * @returns {{ data: Object[], loading: boolean, error: string|null, refetch: Function }}
- */
+import { apiFetch } from "../services/api";
 export default function useFetchTableData(url, options = {}, autoFetch = true) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(autoFetch);
   const [error, setError] = useState(null);
-
-  const fetchData = useCallback(async () => {
-    if (!url) return;
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch(url, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-        ...options,
-      });
-
-      if (!response.ok) {
-        throw new Error(`Erro na requisição: ${response.status}`);
-      }
-
-      const json = await response.json();
-      // aceita tanto array puro quanto { content: [...] } (padrão Spring/Page)
-      const rows = Array.isArray(json) ? json : json.content ?? [];
-      setData(rows);
-    } catch (err) {
-      console.error("Erro ao buscar dados:", err);
-      setError("Não foi possível carregar os dados.");
-    } finally {
-      setLoading(false);
-    }
-  }, [url, JSON.stringify(options)]);
-
-  const deleteItem = useCallback(
-    async (id) => {
+  const serializedOptions = JSON.stringify(options);
+  const fetchData = useCallback(
+    async (signal) => {
+      if (!url) return;
+      setLoading(true);
+      setError(null);
       try {
-        const response = await fetch(`${url}/${id}`, {
-          method: "DELETE",
+        const json = await apiFetch(url, {
+          ...JSON.parse(serializedOptions),
+          signal,
         });
-
-        if (!response.ok) {
-          throw new Error(`Erro ao excluir: ${response.status}`);
+        if (!signal?.aborted) setData(Array.isArray(json) ? json : json.content || []);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setData([]);
+          setError(error.message);
         }
-
-        // remove da lista local sem precisar de novo fetch
-        setData((prev) => prev.filter((item) => item.id !== id));
-        return true;
-      } catch (err) {
-        console.error("Erro ao excluir:", err);
-        setError("Não foi possível excluir o registro.");
-        return false;
+      } finally {
+        if (!signal?.aborted) setLoading(false);
       }
     },
-    [url]
+    [url, serializedOptions],
   );
-
   useEffect(() => {
-    if (autoFetch) {
-      fetchData();
-    }
+    const controller = new AbortController();
+    if (autoFetch) fetchData(controller.signal);
+    return () => controller.abort();
   }, [fetchData, autoFetch]);
-
+  const deleteItem = async (id) => {
+    try {
+      await apiFetch(`${url}/${id}`, { method: "DELETE" });
+      setData((previous) => previous.filter((row) => row.id !== id));
+      setError(null);
+      return true;
+    } catch (error) {
+      setError(error.message);
+      return false;
+    }
+  };
   return { data, loading, error, refetch: fetchData, deleteItem };
 }

@@ -1,251 +1,216 @@
+import { useState } from "react";
 import {
+  Alert,
   Box,
-  Grid,
-  Paper,
-  TextField,
-  Typography,
   Button,
   Checkbox,
   FormControlLabel,
   Link,
-  Avatar,
-  ButtonBase,
+  Stack,
+  TextField,
+  Typography,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from "@mui/material";
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
 import PersonAddAltIcon from "@mui/icons-material/PersonAddAlt";
-import PersonIcon from "@mui/icons-material/Person";
-import { useState } from "react";
-import { MuiTelInput } from "mui-tel-input";
-import dayjs from "dayjs";
-
+import { apiFetch } from "../services/api";
 export default function Register() {
-    const [name , setName] = useState('');
-    const [email, setEmail] = useState('');
-    const [cpf, setCpf] = useState('');
-    const [dateBirth, setDateBirth] = useState(dayjs());
-    const [password, setPassword] = useState('');
-    const [confirmPasword, setConfirmPassword] = useState('');
-    const [tel, setTel] = useState('');
-    const [term, setTerm] = useState('');
-    const [avatarSrc, setAvatarSrc] = useState(undefined)
-
-    const handleAvatarChange = (event) => {
-        const file = event.target.files?.[0];
-        if (file) {
-        // Read the file as a data URL
-        const reader = new FileReader();
-        reader.onload = () => {
-            setAvatarSrc(reader.result);
-        };
-        reader.readAsDataURL(file);
-        }
-    };
+  const [form, setForm] = useState({
+    nome: "",
+    email: "",
+    senha: "",
+    codigoAcesso: "",
+    telefone: "",
+    termosAceitos: false,
+  });
+  const [confirmacao, setConfirmacao] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [termos, setTermos] = useState(false);
+  const [done, setDone] = useState(false);
+  const navigate = useNavigate();
+  const change = (field) => (event) =>
+    setForm({ ...form, [field]: event.target.value });
+  async function salvar(event) {
+    event.preventDefault();
+    setError("");
+    if (form.senha !== confirmacao) {
+      setError("As senhas precisam ser iguais.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiFetch("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+      setDone(true);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
-    <Box
-      sx={{
-        width: "100vw",
-        minHeight: "100vh",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        backgroundColor: "#f3f4f6", // fundo cinza claro
-        p: 2,
-      }}
+    <AuthLayout
+      wide
+      title="Criar Conta"
+      description="Preencha seus dados e o código recebido do administrador para ativar sua conta"
+      icon={PersonAddAltIcon}
     >
-        <Paper
-            elevation={3}
-            sx={{
-            width: "100%",
-            maxWidth: "70%", // largura máxima para telas grandes
-            borderRadius: 2,
-            overflow: "hidden",
-            }}
+      {done ? (
+        <Stack spacing={3}>
+          <Alert severity="success">
+            Sua conta foi criada. Entre com seu e-mail e senha.
+          </Alert>
+          <Button variant="contained" onClick={() => navigate("/")}>
+            Ir para o login
+          </Button>
+        </Stack>
+      ) : (
+        <Box
+          component="form"
+          onSubmit={salvar}
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+            gap: 2.5,
+          }}
         >
-        {/* Header */}
-            <Box
+          {error && (
+            <Alert severity="error" sx={{ gridColumn: "1 / -1" }}>
+              {error}
+            </Alert>
+          )}
+          <TextField
+            required
+            label="Nome completo"
+            autoComplete="name"
+            value={form.nome}
+            onChange={change("nome")}
+            slotProps={{ htmlInput: { maxLength: 150 } }}
+          />
+          <TextField
+            required
+            label="E-mail"
+            type="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={change("email")}
+          />
+          <TextField
+            required
+            label="Código de acesso"
+            autoComplete="off"
+            value={form.codigoAcesso}
+            onChange={change("codigoAcesso")}
+            helperText="Informe o código destinado a este e-mail. Ele só pode ser usado uma vez."
+            slotProps={{ htmlInput: { maxLength: 128, spellCheck: false } }}
+          />
+          <TextField
+            label="Telefone (opcional)"
+            type="tel"
+            autoComplete="tel"
+            value={form.telefone}
+            onChange={change("telefone")}
+            slotProps={{ htmlInput: { maxLength: 20 } }}
+          />
+          <TextField
+            required
+            label="Senha"
+            helperText="Pelo menos 10 caracteres."
+            type="password"
+            autoComplete="new-password"
+            value={form.senha}
+            onChange={change("senha")}
+            slotProps={{ htmlInput: { minLength: 10, maxLength: 72 } }}
+          />
+          <TextField
+            required
+            label="Confirmar senha"
+            type="password"
+            autoComplete="new-password"
+            value={confirmacao}
+            onChange={(e) => setConfirmacao(e.target.value)}
+          />
+          <FormControlLabel
+            sx={{ gridColumn: "1 / -1" }}
+            control={
+              <Checkbox
+                required
+                checked={form.termosAceitos}
+                onChange={(e) =>
+                  setForm({ ...form, termosAceitos: e.target.checked })
+                }
+              />
+            }
+            label={
+              <Typography variant="body2">
+                Li e aceito as{" "}
+                <Link
+                  component="button"
+                  type="button"
+                  onClick={() => setTermos(true)}
+                >
+                  condições desta versão de avaliação
+                </Link>
+                .
+              </Typography>
+            }
+          />
+          <Box
             sx={{
-                width: "95%",
-                backgroundColor: "#2ba23f",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                px: 3,
-                py: 2,
+              gridColumn: "1 / -1",
+              display: "flex",
+              gap: 2,
+              justifyContent: "flex-end",
+              flexWrap: "wrap",
             }}
+          >
+            <Button component={RouterLink} to="/" variant="outlined">
+              Voltar
+            </Button>
+            <Button
+              variant="contained"
+              type="submit"
+              disabled={saving}
+              sx={{ bgcolor: "#238442", "&:hover": { bgcolor: "#1b6d35" } }}
             >
-                <Box>
-                    <Typography variant="h6" color="#fff" fontWeight={600}>
-                    Criar Conta
-                    </Typography>
-                    <Typography variant="body2" color="#fff">
-                    Preencha os campos abaixo para se cadastrar
-                    </Typography>
-                </Box>
-                <PersonAddAltIcon sx={{ color: "#fff", fontSize: 32 }} />
-            </Box>
-
-            <Grid container spacing={2} p={3}>
-                <Grid width={'100%'} display={"flex"} direction={'row'} container spacing={2}>
-                    <Grid width={'49%'}>
-                        <Typography>Nome Completo</Typography>
-                        <TextField 
-                            fullWidth 
-                            size="small" 
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            />
-                    </Grid>
-                    
-                    <Grid item width={'49%'}>
-                        <Typography>E-mail</Typography>
-                        <TextField 
-                            fullWidth 
-                            size="small" 
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            />
-                    </Grid>
-                </Grid>       
-                <Grid width={'100%'} display={'flex'} direction={'row'} container spacing={2}>
-                    <Grid item width={'49%'}>
-                        <Typography>CPF</Typography>
-                        <TextField 
-                            fullWidth 
-                            size="small" 
-                            value={cpf}
-                            onChange={(e) => setCpf(e.target.value)}
-                            />
-                    </Grid>
-                    <Grid item width={'49%'}>
-                        <Typography>Data de Nascimento</Typography>
-                        <LocalizationProvider dateAdapter={AdapterDayjs}>
-                            <DatePicker
-                                label="dd/mm/aaaa"
-                                format="DD/MM/YYYY"
-                                slotProps={{
-                                textField: { size: "small", fullWidth: true },
-                                }}
-                                value={dateBirth}
-                                onChange={(e) => setDateBirth(e)}
-                            />
-                        </LocalizationProvider>
-                    </Grid>
-                </Grid>
-                <Grid width={'100%'} display={'flex'} direction={'row'} container spacing={2}>
-                    <Grid item width={'49%'}>
-                        <Typography>Senha</Typography>
-                            <TextField 
-                                fullWidth 
-                                size="small" 
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                type="password"
-                            />
-                    </Grid>
-
-                    <Grid item width={'49%'}>
-                        <Typography>Confirmar Senha</Typography>
-                        <TextField 
-                            fullWidth 
-                            size="small" 
-                            value={confirmPasword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            type="password"
-                        />
-                    </Grid>
-                </Grid>
-                <Grid container spacing={2} sx={{ width: "100%", display: "flex", flexDirection: "row" }}>
-                    <Grid item width={'49%'}>
-                        <Typography>Telefone</Typography>
-                        <MuiTelInput
-                        fullWidth
-                        defaultCountry="BR"
-                        size="small"
-                        value={tel}
-                        onChange={(value) => setTel(value)}
-                        />
-                    </Grid>
-                    <Grid item width={'49%'} alignContent="end">
-                        <Typography>Foto de Perfil</Typography>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                            <Avatar alt="Upload new avatar" src={avatarSrc} sx={{ width: 56, height: 56 }} />
-
-                            {/* Input escondido */}
-                            <input
-                            type="file"
-                            accept="image/*"
-                            id="avatar-upload"
-                            style={{ display: "none" }}
-                            onChange={handleAvatarChange}
-                            />
-
-                            {/* Botão que abre o input */}
-                            <Button
-                            variant='contained'
-                            component="label"
-                            htmlFor="avatar-upload"
-                            sx={{ 
-                                borderRadius: "40px" , 
-                                backgroundColor:'#DCDDDE',
-                                textEmphasisColor:'black'
-                            }}
-                            >
-                            Selecionar Foto
-                            </Button>
-                        </Box>
-                    </Grid>
-                    
-
-                {/* Checkbox termos */}
-                <Grid item xs={12}>
-                    <FormControlLabel
-                    control={
-                        <Checkbox 
-                            checked={term}
-                            onChange={(e) => setTerm(e.target.value)}
-                        />
-                    }
-                    label={
-                        <Typography variant="body2">
-                        Eu concordo com os{" "}
-                        <Link href="#" underline="hover" color="green">
-                            Termos de Serviço
-                        </Link>{" "}
-                        e{" "}
-                        <Link href="#" underline="hover" color="green">
-                            Política de Privacidade
-                        </Link>
-                        </Typography>
-                    }
-                    />
-                </Grid>
-
-                {/* Botões */}
-                <Grid item width={'100%'} container spacing={2} mt={2} justifyContent={'flex-end'}>
-                    <Grid item >
-                        <Button 
-                            variant="outlined"
-                            href="/"
-                        >
-                            Voltar
-                        </Button>
-                    </Grid>
-                    <Grid item alignItems={'end'} >
-                        <Button
-                        variant="contained"
-                        sx={{
-                            backgroundColor: "#2ba23f",
-                            "&:hover": { backgroundColor: "#248a35" },
-                        }}
-                        >
-                            Criar Conta
-                        </Button>
-                    </Grid>
-                </Grid>
-            </Grid>
-        </Grid>
-      </Paper>
-    </Box>
+              {saving ? "Ativando conta…" : "Ativar minha conta"}
+            </Button>
+          </Box>
+          <Typography
+            variant="body2"
+            textAlign="center"
+            sx={{ gridColumn: "1 / -1" }}
+          >
+            Já tem uma conta?{" "}
+            <Link component={RouterLink} to="/">
+              Entrar
+            </Link>
+          </Typography>
+        </Box>
+      )}
+      <Dialog open={termos} onClose={() => setTermos(false)}>
+        <DialogTitle>Versão de avaliação</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Esta versão está em desenvolvimento. Utilize dados de teste. Seus
+            registros ficam no ambiente em que o sistema está instalado e não
+            são publicados como alertas regionais. O compartilhamento com outros
+            usuários ainda não está disponível. As condições definitivas de uso
+            e a política de privacidade serão disponibilizadas antes do uso em
+            produção.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTermos(false)}>Entendi</Button>
+        </DialogActions>
+      </Dialog>
+    </AuthLayout>
   );
 }

@@ -1,228 +1,498 @@
-import React from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Box,
-  Grid,
-  Card,
-  Typography,
-  Button,
+  Alert,
   Avatar,
-  Divider,
+  Box,
+  Button,
+  Card,
   Chip,
-  useMediaQuery,
-  useTheme,
+  CircularProgress,
+  Divider,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
 } from "@mui/material";
-import { styled } from "@mui/system";
-import { href, Navigate, useNavigate } from "react-router-dom";
-
-// Botão flexível & responsivo
-const QuickActionButton = styled(Button)(({ theme }) => ({
-  height: 90,
-  color: "#fff",
-  flexDirection: "column",
-  fontWeight: 600,
-  borderRadius: theme.shape.borderRadius * 2,
-  transition: ".25s",
-  "&:hover": { transform: "scale(.98)", opacity: .95 },
-}));
-
-export default function App() {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const isTablet = useMediaQuery(theme.breakpoints.down("md"));
-  const navigate = useNavigate(); 
-
-  const statsCards = [
-    { icon: "🏞️", label: "Terrenos", value: "24", bg: "#e8f5e9" },
-    { icon: "👤", label: "Agricultores", value: "48", bg: "#e3f2fd" },
-    { icon: "🌱", label: "Cultivos Ativos", value: "15", bg: "#fff8e1" },
-    { icon: "⚠️", label: "Alertas", value: "3", bg: "#ffebee" },
-  ];
-
-  const weather = [
-    { day: "Amanhã", temp: "26°C", icon: "🌧️" },
-    { day: "Qua", temp: "30°C", icon: "☀️" },
-    { day: "Qui", temp: "32°C", icon: "☀️" },
-    { day: "Sex", temp: "28°C", icon: "☁️" },
-    { day: "Sáb", temp: "25°C", icon: "🌧️" },
-  ];
-
-  const recent = [
+import { Link } from "react-router-dom";
+import {
+  TerrainOutlined,
+  SquareFootOutlined,
+  GrassOutlined,
+  AgricultureOutlined,
+  AddLocationAltOutlined,
+  PeopleOutline,
+  ScienceOutlined,
+  MapOutlined,
+  ArrowForward,
+  NotificationsNoneOutlined,
+} from "@mui/icons-material";
+import { apiFetch } from "../services/api";
+import { numero, data } from "./cadastros";
+const quick = [
+  { icon: AddLocationAltOutlined, label: "Novo terreno", to: "cadterreno" },
+  { icon: PeopleOutline, label: "Agricultores", to: "agricultores" },
+  { icon: GrassOutlined, label: "Novo cultivo", to: "cultivos" },
+  { icon: ScienceOutlined, label: "Análises", to: "analises" },
+];
+export default function Dashboard() {
+  const [records, setRecords] = useState(null);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
+  const [version, setVersion] = useState(0);
+  const [seeding, setSeeding] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all(
+      [
+        "terrenos",
+        "plantacoes",
+        "colheitas",
+        "aplicacoes-fertilizante",
+        "aplicacoes-agrotoxico",
+        "ambiente",
+      ].map((path) => apiFetch("/api/" + path, { signal: controller.signal })),
+    )
+      .then((values) =>
+        setRecords({
+          terrenos: values[0],
+          cultivos: values[1],
+          colheitas: values[2],
+          aplicacoes: [...values[3], ...values[4]],
+          avaliacao: values[5].avaliacao,
+        }),
+      )
+      .catch((error) => {
+        if (error.name !== "AbortError") setError(error.message);
+      });
+    return () => controller.abort();
+  }, [version]);
+  const visible = useMemo(() => {
+    if (!records) return null;
+    const byTerreno = (row) => !filter || String(row.terreno?.id) === filter;
+    return {
+      terrenos: records.terrenos.filter(
+        (row) => !filter || String(row.id) === filter,
+      ),
+      cultivos: records.cultivos.filter(byTerreno),
+      colheitas: records.colheitas.filter(byTerreno),
+      aplicacoes: records.aplicacoes.filter(byTerreno),
+    };
+  }, [records, filter]);
+  const recent = visible
+    ? [
+        ...visible.cultivos.map((row) => ({
+          key: "p" + row.id,
+          date: row.criadoEm,
+          title: "Cultivo de " + row.tipoCultivo,
+          text: row.terreno?.apelido,
+          icon: "🌱",
+          bg: "#e8f5e9",
+          to: "cultivos",
+        })),
+        ...visible.colheitas.map((row) => ({
+          key: "c" + row.id,
+          date: row.criadoEm,
+          title:
+            "Colheita registrada · " +
+            numero(row.quantidadeTotalColhida) +
+            " kg",
+          text: row.terreno?.apelido,
+          icon: "🚜",
+          bg: "#fff8e1",
+          to: "colheitas",
+        })),
+        ...visible.aplicacoes.map((row) => ({
+          key: (row.agrotoxico ? "a" : "f") + row.id,
+          date: row.criadoEm,
+          title:
+            "Aplicação de " +
+            (row.agrotoxico?.nomeComercial || row.fertilizante?.nome),
+          text: row.terreno?.apelido,
+          icon: "💧",
+          bg: "#e3f2fd",
+          to: "aplicacoes",
+        })),
+      ]
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+        .slice(0, 3)
+    : [];
+  async function exemplo() {
+    setSeeding(true);
+    setError("");
+    try {
+      await apiFetch("/api/preview/exemplo", { method: "POST" });
+      setVersion((previous) => previous + 1);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSeeding(false);
+    }
+  }
+  const stats = [
     {
-      icon: "🌱",
-      title: "Novo cultivo registrado",
-      desc: "Soja plantada no terreno Fazenda São João",
-      time: "2h atrás",
-      bg: "#e8f5e9",
+      icon: TerrainOutlined,
+      label: "Terrenos",
+      value: visible?.terrenos.length ?? "—",
+      bg: "#edf5ee",
+      color: "#397548",
     },
     {
-      icon: "💧",
-      title: "Aplicação de fertilizante",
-      desc: "NPK 10-10-10 aplicado em 5 hectares",
-      time: "Ontem 15:30",
-      bg: "#e3f2fd",
+      icon: SquareFootOutlined,
+      label: "Área total (ha)",
+      value: visible
+        ? numero(
+            visible.terrenos.reduce(
+              (sum, row) => sum + (row.areaTotal || 0),
+              0,
+            ) / 10000,
+          )
+        : "—",
+      bg: "#eef2f5",
+      color: "#567385",
     },
     {
-      icon: "⚠️",
-      title: "Alerta de praga",
-      desc: "Lagarta-do-cartucho detectada no terreno 12",
-      time: "Ontem 16:15",
-      bg: "#fff8e1",
+      icon: GrassOutlined,
+      label: "Cultivos",
+      value: visible?.cultivos.length ?? "—",
+      bg: "#f1f4e9",
+      color: "#73813b",
+    },
+    {
+      icon: AgricultureOutlined,
+      label: "Total colhido (kg)",
+      value: visible
+        ? numero(
+            visible.colheitas.reduce(
+              (sum, row) => sum + (row.quantidadeTotalColhida || 0),
+              0,
+            ),
+          )
+        : "—",
+      bg: "#f7f1e7",
+      color: "#99733b",
     },
   ];
-
-  const alerts = [
-    { icon: "⚠️", title: "Prazo fertilizante", desc: "Vence em 5 dias", time: "Hoje 08:30", bg: "#ffebee" },
-    { icon: "☁️", title: "Chuva forte prevista", desc: "Próximos 2 dias", time: "Ontem 18:45", bg: "#ffcdd2" },
-    { icon: "🐛", title: "Infestação", desc: "Pulgão identific. terreno 3", time: "Ontem 14:20", bg: "#fbe9e7" },
-  ];
-
-  const quick = [
-    { icon: "➕", label: "Novo Terreno", color: "#4caf50", to:"/home/cadterreno" },
-    { icon: "👤", label: "Novo Agricultor", color: "#8bc34a", to:"/home/agricultores" },
-    { icon: "🌱", label: "Novo Cultivo", color: "#cddc39", to:"/home/cultivos" },
-    { icon: "📄", label: "Relatório", color: "#2196f3", to:"/home/analises" },
-  ];
-
   return (
-    <Box  width={"100%"} sx={{ bgcolor: "#f5f5f5", minHeight:"95%" }}>
-
-      {/* STATS CARDS */}
-      <Grid container spacing={1}  mb={2}  alignItems={"center"} justifyContent={"center"}>
-        {statsCards.map((c, i) => (
-          <Grid key={i} item  sx={{width: isMobile ? "100%" : "23%" }} >
-            <Card sx={{ p:1,height: "100%" , display:"flex", alignItems:"center",flexDirection: "row",minHeight: 72, flex:1, gap:1, borderRadius:2 }}>
-              <Avatar sx={{ bgcolor:c.bg, width:48, height:48, fontSize:25 }}>{c.icon}</Avatar>
-              <Box>
-                <Typography variant="caption" color="text.secondary">{c.label}</Typography>
-                <Typography variant="h6" fontWeight={700}>{c.value}</Typography>
-              </Box>
-            </Card>
-          </Grid>
+    <Stack spacing={2}>
+      {error && <Alert severity="error">{error}</Alert>}
+      {!records && !error && (
+        <CircularProgress aria-label="Carregando dashboard" />
+      )}
+      {!!records?.terrenos.length && (
+        <TextField
+          select
+          label="Filtrar por terreno"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          slotProps={{
+            inputLabel: { shrink: true },
+            select: { displayEmpty: true },
+          }}
+          sx={{
+            maxWidth: 300,
+            alignSelf: "flex-end",
+            bgcolor: "background.paper",
+          }}
+        >
+          <MenuItem value="">Todos os meus terrenos</MenuItem>
+          {records.terrenos.map((row) => (
+            <MenuItem key={row.id} value={String(row.id)}>
+              {row.apelido || "Terreno " + row.id}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "1fr 1fr",
+            lg: "repeat(4, 1fr)",
+          },
+          gap: 2,
+        }}
+      >
+        {stats.map((card) => (
+          <Card
+            key={card.label}
+            sx={{
+              p: 2,
+              minHeight: 96,
+              display: "flex",
+              alignItems: "center",
+              gap: 1.5,
+              borderRadius: 2,
+            }}
+          >
+            <Avatar
+              variant="rounded"
+              sx={{
+                bgcolor: card.bg,
+                color: card.color,
+                width: 44,
+                height: 44,
+                borderRadius: 1.5,
+              }}
+            >
+              <card.icon sx={{ fontSize: 24 }} />
+            </Avatar>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="caption" color="text.secondary">
+                {card.label}
+              </Typography>
+              <Typography
+                sx={{
+                  fontSize: 26,
+                  fontWeight: 600,
+                  lineHeight: 1.3,
+                  mt: 0.3,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {card.value}
+              </Typography>
+            </Box>
+          </Card>
         ))}
-      </Grid>
-
-      {/* LAYOUT PRINCIPAL */}
-      <Grid container spacing={2} mb={2}  alignItems={"center"} justifyContent={"center"}>
-
-        {/* CLIMA */}
-        <Grid item sx={{width: isMobile ? "100%" : "40%" }}>
-          <Card sx={{ p:5, bgcolor:"#05853c", color:"#fff", borderRadius:2 }}>
-            <Typography variant="h6" fontWeight={600}>🌥 Previsão do Tempo</Typography>
-            <Typography variant="h2" fontWeight={700}>28°C</Typography>
-            <Typography mb={2}>Parcialmente nublado</Typography>
-
-            <Divider sx={{ my:2, borderColor:"rgba(255,255,255,.3)" }} />
-
-            <Box display="flex" justifyContent="space-between" textAlign="center">
-              {weather.map((w,i)=>(
-                <Box key={i} flex={1}>
-                  <Typography variant="caption">{w.day}</Typography>
-                  <Typography fontSize={28}>{w.icon}</Typography>
-                  <Typography fontWeight={600}>{w.temp}</Typography>
-                </Box>
-              ))}
+      </Box>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", lg: "5fr 7fr" },
+          gap: 2,
+          alignItems: "stretch",
+        }}
+      >
+        <Card
+          sx={{
+            p: 3,
+            bgcolor: "#12713e",
+            color: "#fff",
+            borderRadius: 2,
+            minHeight: 240,
+            borderColor: "#12713e",
+          }}
+        >
+          <Typography variant="h6" fontWeight={600}>
+            <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>
+              🌤️
             </Box>
-          </Card>
-        </Grid>
-
-        {/* ATIVIDADES */}
-        <Grid item  sx={{width: isMobile ? "100%" : "53%" }}>
-          <Card sx={{ p:2,  borderRadius:2 }}>
-            <Box display="flex" justifyContent="space-between" mb={1}>
-              <Typography variant="h6" fontWeight={700}>Atividades Recentes</Typography>
-            </Box>
-
-            {recent.map((r,i)=>(
-              <Box key={i}>
-                <Box display="flex" gap={2} py={1.3} alignItems="center">
-                  <Avatar sx={{bgcolor:r.bg}}>{r.icon}</Avatar>
-                  <Box flex={1}>
-                    <Typography fontWeight={600} noWrap>{r.title}</Typography>
-                    <Typography variant="body2" noWrap color="text.secondary">{r.desc}</Typography>
-                    <Typography variant="caption" color="text.disabled">{r.time}</Typography>
+            Previsão do tempo
+          </Typography>
+          <Typography sx={{ fontSize: 20, fontWeight: 500, mt: 3, mb: 1 }}>
+            Aguardando dados do clima
+          </Typography>
+          <Typography variant="body2">
+            A previsão da sua região aparecerá aqui após a configuração do
+            serviço.
+          </Typography>
+          <Divider sx={{ my: 2, borderColor: "rgba(255,255,255,.3)" }} />
+          <Typography variant="caption">Serviço ainda não conectado</Typography>
+        </Card>
+        <Card sx={{ p: 2.5, borderRadius: 2 }}>
+          <Typography variant="h6" mb={1}>
+            Atividades recentes
+          </Typography>
+          {recent.length ? (
+            recent.map((row, index) => (
+              <Box key={row.key}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    gap: 2,
+                    py: 1.3,
+                    alignItems: "center",
+                  }}
+                >
+                  <Avatar
+                    variant="rounded"
+                    sx={{
+                      bgcolor: row.bg,
+                      width: 36,
+                      height: 36,
+                      fontSize: 18,
+                      borderRadius: 1.5,
+                    }}
+                  >
+                    <span aria-hidden="true">{row.icon}</span>
+                  </Avatar>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography
+                      component={Link}
+                      to={"/home/" + row.to}
+                      sx={{
+                        fontWeight: 600,
+                        fontSize: 14,
+                        color: "text.primary",
+                        textDecoration: "none",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {row.title}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {row.text}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {data(row.date)}
+                    </Typography>
                   </Box>
                 </Box>
-                {i < recent.length-1 && <Divider />}
+                {index < recent.length - 1 && <Divider />}
               </Box>
-            ))}
-          </Card>
-        </Grid>
-
-        {/* MAPA */}
-        <Grid container spacing={2}  mb={2}  alignItems={"center"} justifyContent={"center"} width={"100%"}> 
-          <Grid item  sx={{width: isMobile ? "100%" : "40%" }}>
-            <Card sx={{ p:3, height:"100%",  borderRadius:2}}>
-              <Typography variant="h6" fontWeight={700} mb={2}>Localização dos Terrenos</Typography>
-              <Box sx={{
-                height:260,
-                bgcolor:"#ddd",
-                borderRadius:2,
-                border:"2px dashed #999",
-                display:"flex",
-                flexDirection:"column",
-                alignItems:"center",
-                justifyContent:"center",
-                gap:2
-              }}>
-                <Typography fontSize={50}>🗺️</Typography>
-                <Typography color="text.secondary">Mapa Interativo</Typography>
-                <Button variant="contained" sx={{bgcolor:"#05853c"}}>Abrir Mapa</Button>
-              </Box>
-            </Card>
-          </Grid>
-
-          {/* ALERTAS */}
-          <Grid item  sx={{width: isMobile ? "100%" : "53%" }}>
-            <Card sx={{ p:3, height:"100%" , borderRadius:2}}>
-              <Box display="flex" justifyContent="space-between" alignItems="center">
-                <Typography variant="h6" fontWeight={700}>Alertas</Typography>
-                <Chip label={alerts.length} color="error"/>
-              </Box>
-              
-              {alerts.map((a,i)=>(
-                <Box key={i}>
-                  <Box display="flex" gap={2} py={1.3} alignItems="center">
-                    <Avatar sx={{bgcolor:a.bg}}>{a.icon}</Avatar>
-                    <Box flex={1}>
-                      <Typography fontWeight={600} noWrap>{a.title}</Typography>
-                      <Typography variant="body2" color="text.secondary" noWrap={isTablet}>
-                        {a.desc}
-                      </Typography>
-                      <Typography variant="caption" color="text.disabled">{a.time}</Typography>
-                    </Box>
-                  </Box>
-                  {i < alerts.length-1 && <Divider />}
-                </Box>
-              ))}
-            </Card>
-          </Grid>
-
-        </Grid>
-
-
-          {/* AÇÕES RÁPIDAS */}
-          <Grid  item width={"94.8%"}>
-            <Card sx={{ p:3, height:"100%" }}>
-              <Typography variant="h6" fontWeight={700} mb={2}>Ações Rápidas</Typography>
-
-              <Grid container spacing={1.5}>
-                {quick.map((q,i)=>(
-                  <Grid key={i} item sx={{width: isMobile ? "100%" : "23%" }}>
-                    <QuickActionButton fullWidth sx={{bgcolor:q.color}} onClick={() => q.to && navigate(q.to)}>
-                      <Typography fontSize={30}>{q.icon}</Typography>
-                      <Typography variant="body2" fontWeight={600}>
-                        {q.label}
-                      </Typography>
-                    </QuickActionButton>
-                  </Grid>
-                ))}
-              </Grid>
-
-            </Card>
-          </Grid>
-
-        </Grid>
-
-    </Box>
+            ))
+          ) : (
+            <Typography color="text.secondary" sx={{ py: 4 }}>
+              Seus plantios, aplicações e colheitas aparecerão aqui.
+            </Typography>
+          )}
+        </Card>
+        <Card sx={{ p: 3, borderRadius: 2 }}>
+          <Typography variant="h6" mb={2}>
+            Localização dos terrenos
+          </Typography>
+          <Box
+            sx={{
+              minHeight: 210,
+              bgcolor: (theme) =>
+                theme.palette.mode === "dark" ? "#252e27" : "#f5f8f5",
+              borderRadius: 2,
+              border: "1px solid",
+              borderColor: "divider",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1.5,
+              p: 2,
+              textAlign: "center",
+            }}
+          >
+            <MapOutlined
+              sx={{
+                fontSize: 36,
+                color: (theme) =>
+                  theme.palette.mode === "dark" ? "#a1b9a5" : "#7d9a82",
+              }}
+            />
+            <Typography color="text.secondary">
+              Mapa ainda não disponível
+            </Typography>
+            <Typography variant="body2">
+              {visible?.terrenos.length || 0} terreno(s) no contexto selecionado
+            </Typography>
+            <Button
+              component={Link}
+              to="/home/cadterreno"
+              variant="text"
+              endIcon={<ArrowForward fontSize="small" />}
+            >
+              Ver terrenos
+            </Button>
+          </Box>
+        </Card>
+        <Card sx={{ p: 3, borderRadius: 2 }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 1,
+              flexWrap: "wrap",
+            }}
+          >
+            <Typography variant="h6">Alertas</Typography>
+            <Chip
+              label="Em desenvolvimento"
+              variant="outlined"
+              size="small"
+              sx={{ fontSize: 11, height: 24 }}
+            />
+          </Box>
+          <Box sx={{ display: "flex", gap: 2, py: 3 }}>
+            <Avatar
+              variant="rounded"
+              sx={{
+                bgcolor: "#fbf4e5",
+                color: "#a17b2d",
+                width: 40,
+                height: 40,
+                borderRadius: 1.5,
+              }}
+            >
+              <NotificationsNoneOutlined />
+            </Avatar>
+            <Box>
+              <Typography fontWeight={600}>Alertas regionais</Typography>
+              <Typography variant="body2" color="text.secondary" mt={1}>
+                Avisos sobre ocorrências na região, preservando a identidade dos
+                agricultores e a localização das propriedades.
+              </Typography>
+            </Box>
+          </Box>
+          <Divider />
+          <Typography variant="body2" color="text.secondary" mt={2}>
+            Os alertas automáticos ainda não estão ativos.
+          </Typography>
+        </Card>
+      </Box>
+      <Card sx={{ p: 3 }}>
+        <Typography variant="h6" mb={2}>
+          Ações rápidas
+        </Typography>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "1fr 1fr",
+              lg: "repeat(4, 1fr)",
+            },
+            gap: 1.5,
+          }}
+        >
+          {quick.map((action) => (
+            <Button
+              key={action.to}
+              component={Link}
+              to={"/home/" + action.to}
+              sx={{
+                minHeight: 64,
+                color: "text.primary",
+                justifyContent: "flex-start",
+                gap: 1.5,
+                px: 2,
+                fontWeight: 600,
+                borderRadius: 2,
+                border: "1px solid",
+                borderColor: "divider",
+                "&:hover": {
+                  bgcolor: "action.hover",
+                  borderColor: "primary.main",
+                },
+              }}
+            >
+              <action.icon sx={{ color: "primary.main", fontSize: 23 }} />
+              <Typography variant="body2" fontWeight={500}>
+                {action.label}
+              </Typography>
+            </Button>
+          ))}
+        </Box>
+      </Card>
+      {records?.avaliacao && !records.terrenos.length && (
+        <Alert
+          severity="info"
+          action={
+            <Button disabled={seeding} onClick={exemplo}>
+              {seeding ? "Adicionando…" : "Adicionar exemplos"}
+            </Button>
+          }
+        >
+          Ambiente de avaliação: você pode começar com registros fictícios.
+        </Alert>
+      )}
+    </Stack>
   );
 }

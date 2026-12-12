@@ -1,44 +1,78 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  Outlet,
+} from "react-router-dom";
+import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
+import { useAuth } from "./hooks/useAuth";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RecSenha from "./pages/RecSenha";
-import NotExists from "./pages/NotExists";
 import Home from "./pages/Home";
-import CadTerrenos from "./pages/Terrenos";
 import Dashboard from "./pages/Dashboard";
+import Terrenos from "./pages/Terrenos";
 import Agricultores from "./pages/Agricultores";
 import Cultivos from "./pages/Cultivos";
-import Configuracoes from "./pages/Configuracoes";
-import Exportar from "./pages/Exportar";
-import Analises from "./pages/Analises";
 import Sementes from "./pages/Sementes";
 import Fertilizantes from "./pages/Fertilizantes";
 import Agrotoxicos from "./pages/Agrotoxicos";
-
+import Aplicacoes from "./pages/Aplicacoes";
+import Colheitas from "./pages/Colheitas";
+import Analises from "./pages/Analises";
+import Configuracoes from "./pages/Configuracoes";
+import NotExists from "./pages/NotExists";
+import Exportar from "./pages/Exportar";
+import Sensores from "./pages/Sensores";
+function ProtectedRoute() {
+  const { user, loading, connectionError, restore } = useAuth();
+  if (loading)
+    return (
+      <Box sx={{ p: 8, textAlign: "center" }}>
+        <CircularProgress aria-label="Carregando sessão" />
+      </Box>
+    );
+  if (connectionError)
+    return (
+      <Stack spacing={2} sx={{ maxWidth: 500, mx: "auto", p: 4, mt: 8 }}>
+        <Alert severity="warning">
+          Não foi possível verificar sua sessão. Confira a conexão e se o
+          servidor está em execução.
+        </Alert>
+        <Button onClick={restore} variant="contained">
+          Tentar novamente
+        </Button>
+      </Stack>
+    );
+  return user ? <Outlet /> : <Navigate to="/" replace />;
+}
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* rotas públicas */}
         <Route path="/" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/recsenha" element={<RecSenha />} />
-        <Route path="*" element={<NotExists />} />
-
-        {/* rotas internas dentro do layout Home */}
-        <Route path="/home" element={<Home />}>
-          <Route path="cadterreno" element={<CadTerrenos />} />
-          <Route path="dashboard" element={<Dashboard/>} />
-          <Route path="agricultores" element={<Agricultores/>} />
-          <Route path="Cultivos" element={<Cultivos/>} />
-          <Route path="Agrotoxicos" element={<Agrotoxicos/>} />
-          <Route path="Fertilizantes" element={<Fertilizantes/>} />
-          <Route path="Sementes" element={<Sementes/>} />
-          <Route path="Analises" element={<Analises/>} />
-          <Route path="Exportar" element={<Exportar/>} />
-          <Route path="Configuracoes" element={<Configuracoes/>} />
-          {/* você pode adicionar mais páginas internas aqui */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/home" element={<Home />}>
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="sensores-iot" element={<Sensores />} />
+            <Route path="cadterreno" element={<Terrenos />} />
+            <Route path="agricultores" element={<Agricultores />} />
+            <Route path="cultivos" element={<Cultivos />} />
+            <Route path="sementes" element={<Sementes />} />
+            <Route path="fertilizantes" element={<Fertilizantes />} />
+            <Route path="agrotoxicos" element={<Agrotoxicos />} />
+            <Route path="aplicacoes" element={<Aplicacoes />} />
+            <Route path="colheitas" element={<Colheitas />} />
+            <Route path="analises" element={<Analises />} />
+            <Route path="exportar" element={<Exportar />} />
+            <Route path="configuracoes" element={<Configuracoes />} />
+          </Route>
         </Route>
+        <Route path="*" element={<NotExists />} />
       </Routes>
     </BrowserRouter>
   );
